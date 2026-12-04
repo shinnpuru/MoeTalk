@@ -104,7 +104,7 @@ Future<String?> _generateImageWithCivitai({
       for (var job in response.jobs) {
         final url = job.imageUrl;
         if (url != null && url.isNotEmpty) {
-          task.image(url, label: I18n.t('generation_note_image'));
+          task.media(url, label: I18n.t('generation_note_image'));
           task.complete();
           return url;
         }
@@ -177,7 +177,7 @@ Future<String?> _generateImageWithSdCpp({
       image.bytes,
       image.extension,
     );
-    task.image(reference, label: I18n.t('generation_note_image'));
+    task.media(reference, label: I18n.t('generation_note_image'));
     task.complete(
       detail: '${plan.request.width}x${plan.request.height} · '
           '${(image.bytes.length / 1024).round()} KB',
@@ -514,7 +514,7 @@ class AiDrawState extends State<AiDraw> with WidgetsBindingObserver {
           if (url != null && url.isNotEmpty) {
             logController.text =
                 'Image generated successfully!\n${logController.text}';
-            task.image(url, label: I18n.t('generation_note_image'));
+            task.media(url, label: I18n.t('generation_note_image'));
             task.complete();
             setState(() {
               imageUrl = url;
@@ -621,7 +621,7 @@ class AiDrawState extends State<AiDraw> with WidgetsBindingObserver {
         image.bytes,
         image.extension,
       );
-      task.image(reference, label: I18n.t('generation_note_image'));
+      task.media(reference, label: I18n.t('generation_note_image'));
       task.complete(
         detail: '${plan.request.width}x${plan.request.height} · '
             '${(image.bytes.length / 1024).round()} KB',

@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -15,6 +17,7 @@ import 'utils.dart';
 import 'voice_reference_service.dart';
 
 AudioPlayer? _activePlayer;
+Object? _playbackOwner;
 int _playbackOperation = 0;
 
 class _MemoryAudioSource extends StreamAudioSource {
@@ -37,8 +40,10 @@ class _MemoryAudioSource extends StreamAudioSource {
   }
 }
 
-Future<void> stopAudio() async {
+Future<void> stopAudio({Object? owner}) async {
+  if (owner != null && !identical(_playbackOwner, owner)) return;
   _playbackOperation++;
+  _playbackOwner = null;
   final player = _activePlayer;
   _activePlayer = null;
   if (player != null) {
@@ -47,8 +52,10 @@ Future<void> stopAudio() async {
   }
 }
 
-Future<void> playAudio(BuildContext context, String audioUrl) async {
+Future<void> playAudio(BuildContext context, String audioUrl,
+    {Object? owner}) async {
   final operation = ++_playbackOperation;
+  _playbackOwner = owner;
   final previousPlayer = _activePlayer;
   _activePlayer = null;
   if (previousPlayer != null) {
@@ -76,7 +83,20 @@ Future<void> playAudio(BuildContext context, String audioUrl) async {
     }
     await player.setAudioSource(source);
     if (operation != _playbackOperation) return;
-    await player.play();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+      // Windows acknowledges play as soon as it starts. Keep the player
+      // alive until playback completes or the player is disposed.
+      final completed = player.processingStateStream
+          .takeWhile((state) => state != ProcessingState.completed)
+          .drain<void>();
+      await Future.any<void>([
+        completed,
+        player.errorStream.map<void>((error) => throw error).drain<void>(),
+        player.play().then((_) => completed),
+      ]);
+    } else {
+      await player.play();
+    }
   } catch (e) {
     if (operation == _playbackOperation && context.mounted) {
       snackBarAlert(context, "播放错误: $e");
@@ -84,6 +104,7 @@ Future<void> playAudio(BuildContext context, String audioUrl) async {
   } finally {
     if (identical(_activePlayer, player)) {
       _activePlayer = null;
+      _playbackOwner = null;
       await player.dispose();
     }
   }
@@ -123,11 +144,13 @@ Future<String?> getAudio(BuildContext context, String query) async {
         referenceText: refText,
         language: 'Auto',
       );
+      final reference = 'data:audio/wav;base64,${base64Encode(audio)}';
+      task.media(reference, label: I18n.t('voice'));
       task.complete(
         detail: '${I18n.t('generation_note_audio_size')}: '
             '${(audio.length / 1024).round()} KB',
       );
-      return 'data:audio/wav;base64,${base64Encode(audio)}';
+      return reference;
     } catch (error) {
       task.fail(error);
       rethrow;
@@ -168,10 +191,9 @@ Future<String?> getAudio(BuildContext context, String query) async {
           timeout: const Duration(minutes: 8),
         );
 
+    String audio;
     try {
-      final audio = await submit();
-      task.complete();
-      return audio;
+      audio = await submit();
     } on CivitaiException catch (error) {
       final referenceUnavailable = error.statusCode == 400 &&
           error.message.toLowerCase().contains('download media');
@@ -182,10 +204,11 @@ Future<String?> getAudio(BuildContext context, String query) async {
           're-uploading the reference voice');
       await referenceService.invalidate(refAudioSource);
       refAudioUrl = await referenceService.resolve(refAudioSource);
-      final audio = await submit();
-      task.complete();
-      return audio;
+      audio = await submit();
     }
+    task.media(audio, label: I18n.t('voice'));
+    task.complete();
+    return audio;
   } catch (error) {
     task.fail(error);
     rethrow;

@@ -1,4 +1,5 @@
 // notification_permission_web.dart
+import 'dart:async';
 import 'dart:html' as html;
 import 'utils.dart';
 import 'dart:typed_data';
@@ -32,15 +33,36 @@ Future<bool> writeFile(String data) async {
 
 Future<bool> writePngFile(Uint8List data) async {
   try {
-    final blob = html.Blob([data], 'image/png', 'native');
-    final url = html.Url.createObjectUrlFromBlob(blob);
-    final anchor = html.AnchorElement(href: url)
-      ..setAttribute('download', 'MoeAvatar_${getTimeStr(DateTime.now().millisecondsSinceEpoch)}.png')
-      ..click();
-    html.Url.revokeObjectUrl(url);
-    return true;
+    return await saveFileBytes(
+      data,
+      dialogTitle: '请保存角色卡',
+      fileName:
+          'MoeAvatar_${getTimeStr(DateTime.now().millisecondsSinceEpoch)}.png',
+      mimeType: 'image/png',
+    );
   } catch (e) {
     debugPrint('Error writing PNG file: $e');
     return false;
+  }
+}
+
+Future<bool> saveFileBytes(
+  Uint8List bytes, {
+  required String dialogTitle,
+  required String fileName,
+  String mimeType = 'application/octet-stream',
+}) async {
+  final url = html.Url.createObjectUrlFromBlob(html.Blob([bytes], mimeType));
+  final anchor = html.AnchorElement(href: url)..download = fileName;
+  html.document.body?.append(anchor);
+  try {
+    anchor.click();
+    return true;
+  } finally {
+    anchor.remove();
+    unawaited(Future<void>.delayed(
+      const Duration(seconds: 1),
+      () => html.Url.revokeObjectUrl(url),
+    ));
   }
 }

@@ -2214,7 +2214,13 @@ class MainPageState extends State<MainPage> with WidgetsBindingObserver {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const GenerationQueuePage(),
+                              builder: (context) => GenerationQueuePage(
+                                onSetBackground: (reference) {
+                                  if (mounted) {
+                                    setState(() => _useBackground(reference));
+                                  }
+                                },
+                              ),
                             ),
                           );
                         },

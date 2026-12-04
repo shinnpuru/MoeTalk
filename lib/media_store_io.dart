@@ -69,3 +69,10 @@ Uri? openableLocalMediaUri(String reference) {
   if (uri == null || uri.scheme != 'file') return null;
   return File.fromUri(uri).existsSync() ? uri : null;
 }
+
+Future<Uint8List> readLocalMediaBytes(String reference) {
+  final uri = reference.startsWith('file://')
+      ? Uri.parse(reference)
+      : Uri.file(reference);
+  return File.fromUri(uri).readAsBytes();
+}

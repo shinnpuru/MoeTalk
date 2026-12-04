@@ -18,3 +18,6 @@ ImageProvider? localMediaImageProvider(String reference) => null;
 
 /// Web never produces local file references.
 Uri? openableLocalMediaUri(String reference) => null;
+
+Future<Uint8List> readLocalMediaBytes(String reference) async =>
+    throw UnsupportedError('Local media files are unavailable on the web');

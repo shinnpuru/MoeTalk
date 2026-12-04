@@ -33,7 +33,6 @@ Future<bool> writePngFile(Uint8List outputBytes) async {
     dialogTitle: '请保存角色卡',
     fileName:
         'MoeAvatar_${getTimeStr(DateTime.now().millisecondsSinceEpoch)}.png',
-    allowedExtension: 'png',
   );
 }
 
@@ -41,31 +40,36 @@ Future<bool> _saveBytes(
   Uint8List bytes, {
   required String dialogTitle,
   required String fileName,
-  required String allowedExtension,
 }) async {
   try {
-    String? outputFile = await FilePicker.platform.saveFile(
-      dialogTitle: dialogTitle,
-      fileName: fileName,
-      type: FileType.custom,
-      allowedExtensions: [allowedExtension],
-      bytes: Platform.isAndroid || Platform.isIOS ? bytes : null,
-    );
-
-    if (outputFile == null) {
-      return false;
-    }
-
-    // On mobile, file_picker writes the bytes through the system document URI.
-    // Desktop implementations only return a path, so write the file here.
-    if (!Platform.isAndroid && !Platform.isIOS) {
-      await File(outputFile).writeAsBytes(bytes);
-    }
-    return true;
+    return await saveFileBytes(bytes,
+        dialogTitle: dialogTitle, fileName: fileName);
   } catch (e) {
     debugPrint('Error saving file: $e');
     return false;
   }
+}
+
+/// Returns false when the user dismisses the save dialog.
+Future<bool> saveFileBytes(
+  Uint8List bytes, {
+  required String dialogTitle,
+  required String fileName,
+  String mimeType = 'application/octet-stream',
+}) async {
+  final isMobile = Platform.isAndroid || Platform.isIOS;
+  final outputFile = await FilePicker.platform.saveFile(
+    dialogTitle: dialogTitle,
+    fileName: fileName,
+    type: FileType.custom,
+    allowedExtensions: [fileName.split('.').last],
+    bytes: isMobile ? bytes : null,
+  );
+  if (outputFile == null) return false;
+
+  // The mobile picker writes the bytes through the system document URI.
+  if (!isMobile) await File(outputFile).writeAsBytes(bytes);
+  return true;
 }
 
 Future<bool> writeFileAndroid(String data) async {
@@ -74,7 +78,6 @@ Future<bool> writeFileAndroid(String data) async {
     Uint8List.fromList(utf8.encode(data)),
     dialogTitle: '请保存备份文件',
     fileName: 'MoeBackup_$timeStamp.json',
-    allowedExtension: 'json',
   );
 }
 

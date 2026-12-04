@@ -34,7 +34,7 @@ class GenerationTask {
   String? error;
   DateTime? finishedAt;
   final List<String> log = [];
-  final Map<String, String> imageLinks = {};
+  final Map<String, String> mediaLinks = {};
 
   bool get isActive =>
       status == GenerationStatus.queued || status == GenerationStatus.running;
@@ -67,11 +67,13 @@ class GenerationTaskHandle {
     _queue.notify();
   }
 
-  void image(String reference, {String label = 'Image'}) {
-    if (_settled || reference.trim().isEmpty) return;
+  void media(String reference, {required String label}) {
+    final source = reference.trim();
+    if (_settled || source.isEmpty) return;
+    final inlineType = task.kind == GenerationKind.drawing ? 'image' : 'audio';
     final line =
-        '$label: ${reference.startsWith('data:image/') ? '[inline image]' : reference}';
-    task.imageLinks[line] = reference;
+        '$label: ${source.startsWith('data:') ? '[inline $inlineType]' : source}';
+    task.mediaLinks[line] = source;
     note(line);
   }
 

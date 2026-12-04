@@ -11,7 +11,14 @@ Widget _panel() => const MaterialApp(
     );
 
 void main() {
-  setUp(() => I18n.locale = 'en');
+  setUp(() {
+    I18n.locale = 'en';
+    final queue = GenerationQueue.instance;
+    for (final task in queue.tasks.where((task) => task.isActive)) {
+      GenerationTaskHandle(queue, task).cancel();
+    }
+    queue.clear();
+  });
 
   testWidgets('shows toolbar actions and no cards before anything runs',
       (tester) async {
@@ -148,33 +155,47 @@ void main() {
     r'C:\Generated images\result.png',
     'data:image/png;base64,invalid',
   ]) {
-    testWidgets('image log opens preview for $reference', (tester) async {
-      final queue = GenerationQueue.instance;
-      for (final task in queue.tasks.where((task) => task.isActive).toList()) {
-        GenerationTaskHandle(queue, task).cancel();
-      }
-      queue.clear();
-      final task = queue.start(
+    testWidgets('renders an inline preview for $reference', (tester) async {
+      final task = GenerationQueue.instance.start(
           kind: GenerationKind.drawing, backend: 'test', title: 'preview');
-      task.image(reference);
+      task.media(reference, label: 'Image');
       task.complete();
       await tester.pumpWidget(_panel());
+      expect(find.byType(MediaImage), findsNothing);
       await tester.tap(find.byType(ExpansionTile));
       await tester.pumpAndSettle();
-      final link = find.text(reference.startsWith('data:image/')
-          ? 'Image: [inline image]'
-          : 'Image: $reference');
-      expect(link, findsOneWidget);
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsOneWidget);
       expect(tester.widget<MediaImage>(find.byType(MediaImage)).reference,
           reference);
-      expect(find.byType(InteractiveViewer), findsOneWidget);
-      await tester.tap(find.byTooltip('Cancel'));
-      await tester.pumpAndSettle();
+      expect(find.textContaining('Image:'), findsNothing);
       expect(find.byType(Dialog), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('audio offers playback and a save-only action menu',
+      (tester) async {
+    final queue = GenerationQueue.instance;
+    queue.start(
+        kind: GenerationKind.voice, backend: 'audio.cpp', title: 'voice')
+      ..media('data:audio/wav;base64,UklGRg==', label: 'Voice')
+      ..complete();
+    await tester.pumpWidget(MaterialApp(
+      home:
+          GenerationQueuePage(onSetBackground: (_) => fail('Audio background')),
+    ));
+    await tester.tap(find.byType(ExpansionTile));
+    await tester.pumpAndSettle();
+
+    final play = find.text('Play audio');
+    expect(play, findsOneWidget);
+    expect(find.textContaining('data:audio'), findsNothing);
+    expect(queue.describe(), contains('Voice: [inline audio]'));
+    expect(queue.describe(), isNot(contains('UklGRg==')));
+
+    await tester.longPress(play);
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Set as Background'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

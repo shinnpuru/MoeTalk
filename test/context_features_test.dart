@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:moetalk/generation_queue.dart';
 import 'package:moetalk/i18n.dart';
 import 'package:moetalk/main.dart';
+import 'package:moetalk/media_image.dart';
 import 'package:moetalk/prompteditor.dart';
 import 'package:moetalk/storage.dart';
 import 'package:moetalk/utils.dart';
@@ -31,6 +33,45 @@ Future<MainPageState> _main(WidgetTester tester,
 }
 
 void main() {
+  testWidgets('sets the chat background from an expanded queue image',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final queue = GenerationQueue.instance;
+    addTearDown(queue.clear);
+    final reference = _image(200);
+    queue.start(
+        kind: GenerationKind.drawing, backend: 'sd.cpp', title: 'Queue image')
+      ..media(reference, label: 'Image')
+      ..complete();
+    final state = await _main(tester, messages: [
+      Message(type: Message.assistant, message: 'Keep this dialogue'),
+      Message(type: Message.image, message: _image(100)),
+    ]);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add_circle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Queue & Logs'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Queue image'));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.byType(MediaImage));
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    await tester.tap(find.text('Set as Background'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect((state.backgroundImage!.image as MemoryImage).bytes,
+        base64Decode(reference.split(',').last));
+    expect(state.messages, hasLength(2));
+    expect(find.text('Keep this dialogue'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
       'horizontal swipes cycle context images without changing dialogue',
       (tester) async {
