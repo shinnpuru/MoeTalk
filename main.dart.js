@@ -130632,7 +130632,7 @@ r.toString
 A.dA(s,s,!0,s,new A.auW(),r,s,!0,t.z)},
 $S:0}
 A.auW.prototype={
-$1(a){var s=null,r=A.H(A.y("about"),s,s,s,s,s,s,s),q=A.iS(A.H("MoeTalk 2026.12.4\n\n"+A.y("about_text"),s,s,s,s,s,s,s),s,s,s,B.aj)
+$1(a){var s=null,r=A.H(A.y("about"),s,s,s,s,s,s,s),q=A.iS(A.H("MoeTalk 2026.12.4.post1\n\n"+A.y("about_text"),s,s,s,s,s,s,s),s,s,s,B.aj)
 return A.ep(A.a([A.c4(!1,B.add,s,s,s,s,s,s,new A.auP(a),s,s)],t.p),q,r)},
 $S:11}
 A.auP.prototype={
